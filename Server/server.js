@@ -71,11 +71,10 @@ const BOEM_LEASES_URL = process.env.BOEM_LEASES_URL ||
 const RIGHT_WHALE_SMA_URL = process.env.RIGHT_WHALE_SMA_URL ||
   'https://services2.arcgis.com/C8EMgrsFcRFL6LrL/arcgis/rest/services/Seasonal_Management_Areas/FeatureServer/3/query?where=1%3D1&outFields=*&outSR=4326&f=geojson';
 
-// NOAA's Marine Protected Areas Inventory (2024 release, hosted by NOAA's MPA
-// Center; the older MPAIs service was taken down) -- real US MPA boundaries with
-// protection-level classification. US-only, like the two above.
-const MPA_BOUNDARIES_URL = process.env.MPA_BOUNDARIES_URL ||
-  'https://services2.arcgis.com/C8EMgrsFcRFL6LrL/arcgis/rest/services/NOAA_MPA_Inventory_2023/FeatureServer/0/query?where=1%3D1&outFields=Site_Name,Prot_Lvl,Gov_Level&outSR=4326&maxAllowableOffset=0.005&geometryPrecision=4&f=geojson';
+// NOAA's Marine Protected Areas Inventory is bundled as a simplified static
+// file (see the loader below). The live GeoJSON download is about 93 MB, and
+// a few Alaska refuge outlines are tens of megabytes each. Parsing that on a
+// small Render instance exhausted memory when the service woke up.
 
 // NOAA Office for Coastal Management / MarineCadastre -- US Navy and other
 // military Operating Areas (OPAREAs), where training exercises and system
@@ -698,18 +697,6 @@ async function fetchRightWhaleSMA() {
   );
 }
 
-async function fetchMPABoundaries() {
-  const features = await fetchEsriFeaturesAll(MPA_BOUNDARIES_URL, 'mpa-boundaries');
-  return normalizePolygonFeatures(
-    features,
-    props => props.Site_Name || props.SITE_NAME || props.NAME || null,
-    props => ({
-      protectionLevel: props.Prot_Lvl || null,
-      governanceLevel: props.Gov_Level || null,
-    })
-  );
-}
-
 async function fetchMilitaryAreas() {
   const features = await fetchEsriFeaturesAll(MILITARY_OPAREA_URL, 'military-areas');
   return normalizePolygonFeatures(
@@ -744,6 +731,27 @@ try {
   console.log(`[paddd] loaded ${PADDD_EVENTS.length} documented protection-change events (bundled, static)`);
 } catch (err) {
   console.error('[paddd] failed to load bundled PADDD dataset:', err.message || err);
+}
+
+// ---- NOAA MPA Inventory -- bundled, static (not a live fetch) ----------
+// Same 981 US marine protected areas the dashboard already showed. The live
+// FeatureServer returns very detailed coastlines (about 93 MB of GeoJSON).
+// Loading that on every boot and hourly refresh is what pushed the small
+// Render instance over its memory limit. The bundled file keeps the same
+// names, protection levels, and outer-ring shapes, simplified to about 2 km
+// so the map and "inside an MPA" checks still look and behave the same.
+let MPA_BOUNDARIES = [];
+let MPA_BUILT_AT = null;
+try {
+  const raw = fs.readFileSync(path.join(__dirname, 'data', 'mpa-boundaries.json'), 'utf8');
+  const parsed = JSON.parse(raw);
+  MPA_BOUNDARIES = parsed.data || [];
+  MPA_BUILT_AT = parsed.updatedAt || new Date().toISOString();
+  cache.mpaBoundaries.data = MPA_BOUNDARIES;
+  cache.mpaBoundaries.updatedAt = MPA_BUILT_AT;
+  console.log(`[mpa] loaded ${MPA_BOUNDARIES.length} simplified MPA polygons (bundled, static)`);
+} catch (err) {
+  console.error('[mpa] failed to load bundled MPA dataset:', err.message || err);
 }
 
 // ---- refresh cycle ------------------------------------------------------
@@ -795,14 +803,6 @@ async function refreshAll() {
   }
 
   try {
-    cache.mpaBoundaries.data = await fetchMPABoundaries();
-    cache.mpaBoundaries.updatedAt = new Date().toISOString();
-    console.log(`[refresh] MPA boundaries: ${cache.mpaBoundaries.data.length} polygons`);
-  } catch (err) {
-    console.error('[refresh] MPA boundaries fetch failed:', err.message || err);
-  }
-
-  try {
     cache.militaryAreas.data = await fetchMilitaryAreas();
     cache.militaryAreas.updatedAt = new Date().toISOString();
     console.log(`[refresh] Military operating areas: ${cache.militaryAreas.data.length} polygons`);
@@ -833,7 +833,10 @@ app.get('/api/military-areas', (req, res) => {
 });
 
 app.get('/api/mpa-boundaries', (req, res) => {
-  res.json(cache.mpaBoundaries);
+  res.json({
+    updatedAt: cache.mpaBoundaries.updatedAt,
+    data: cache.mpaBoundaries.data,
+  });
 });
 
 app.get('/api/paddd', (req, res) => {
