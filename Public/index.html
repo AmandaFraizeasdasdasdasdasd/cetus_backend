@@ -191,6 +191,11 @@
   @media (max-width:700px){.trend-body{grid-template-columns:minmax(0,1fr);}}
   .trend-note{font-size:13px; color:var(--ink-dim); line-height:1.6;}
   .trend-note b{color:var(--ink);}
+  .illustrative-tag{
+    display:inline-block; margin:0 0 10px; padding:6px 12px;
+    background:var(--amber); color:var(--bg-panel); font-size:13px; font-weight:700;
+    letter-spacing:0.01em; border-radius:4px;
+  }
   .source-list{list-style:none; margin:10px 0 0; padding:0; font-size:11.5px; color:var(--ink-faint);}
   .source-list li{padding:4px 0; border-top:1px solid var(--line-soft);}
   .source-list li:first-child{border-top:none;}
@@ -355,7 +360,7 @@
       <div class="legend-item"><span class="sw sw-rare"></span><span><b>Amber ring</b> — rare region: this dataset has few records of that species there. Low confidence; it often just reflects where data is collected.</span></div>
       <div class="legend-item"><span class="sw sw-diamond"></span><span><b>Red diamond</b> — a documented displacement event: a whale confirmed somewhere unexpected, such as up a river. From news and research reports; locations are approximate.</span></div>
       <div class="legend-item"><span class="sw sw-ring"></span><span><b>Dashed red circle</b> — repeat location: two or more documented events within about 100 km.</span></div>
-      <div class="legend-item"><span class="sw sw-live"></span><span><b>LIVE DATA badge</b> — the blinking dot is only a visual cue. It reads "waiting for data" if nothing has loaded. The page re-checks every 5 minutes; the server refreshes its sources hourly.</span></div>
+      <div class="legend-item"><span class="sw sw-live"></span><span><b>Updated badge</b>: shows the date of the newest sighting in the current data. It reads "waiting for data" if nothing has loaded. These are recent records, not live whale positions. The page re-checks every 5 minutes; the server refreshes its sources hourly.</span></div>
       <div class="legend-item"><span class="sw sw-lease"></span><span><b>Orange shading</b> (toggle above the map) — active Gulf of Mexico oil and gas leases (BOEM).</span></div>
       <div class="legend-item"><span class="sw sw-sma"></span><span><b>Blue shading</b> — right whale vessel speed-restriction zones, US Atlantic (NOAA).</span></div>
       <div class="legend-item"><span class="sw sw-mpa"></span><span><b>Green shading</b> — US Marine Protected Areas (NOAA).</span></div>
@@ -391,7 +396,10 @@
   <div class="panel trend-panel">
     <div class="panel-head"><span>Population index — Gulf of Maine (illustrative example)</span><span class="mono">2016–2026</span></div>
     <div class="trend-body">
-      <div class="svg-scroll"><svg id="trendSvg" viewBox="0 0 760 200" preserveAspectRatio="none" style="width:100%; min-width:560px; height:200px; display:block;"></svg></div>
+      <div>
+        <div class="illustrative-tag">Illustrative example, not real counts</div>
+        <div class="svg-scroll"><svg id="trendSvg" viewBox="0 0 760 200" preserveAspectRatio="none" style="width:100%; min-width:560px; height:200px; display:block;"></svg></div>
+      </div>
       <div>
         <p class="trend-note"><b>Illustrative composite index</b>, shaped to match published patterns: growth through the mid-2010s, a marked dip during the 2016–2023 Unusual Mortality Event, gradual stabilization since. Not official stock-assessment figures — NOAA stock assessments aren't available as a live feed yet.</p>
         <ul class="source-list">
@@ -484,7 +492,7 @@
     <div class="drilling-body">
       <div class="drilling-col">
         <h3>Commercial whaling &amp; the moratorium</h3>
-        <p class="trend-note">Industrial whaling drove several great whale populations — including North Atlantic humpbacks — to the edge of collapse through the mid-20th century. The International Whaling Commission's 1986 moratorium halted most commercial whaling, and it's the main reason population-recovery trends like the one charted above exist at all.</p>
+        <p class="trend-note">Industrial whaling drove several great whale populations — including North Atlantic humpbacks — to the edge of collapse through the mid-20th century. The International Whaling Commission's 1986 moratorium halted most commercial whaling, and it's the main reason population-recovery trends like the one charted above exist at all. The chart above is an illustrative example, not real counts.</p>
         <ul class="fact-list">
           <li><b>The loophole:</b> Japan continued Antarctic whaling for decades under a "scientific research" permit, a workaround the moratorium allowed but conservation groups argued was commercial whaling in disguise.</li>
           <li><b>Direct-action response:</b> Sea Shepherd Conservation Society ran annual campaigns shadowing and blocking Japan's whaling fleet in the Southern Ocean, including its factory ship, the Nisshin Maru.</li>
@@ -751,8 +759,8 @@ function renderIUCNPanel(){
   const species = [...new Set(allOccurrences.map(o=>o.species).filter(Boolean))];
 
   if(!populationStatusConfigured){
-    body.innerHTML = `<p class="trend-note">Not connected yet — this needs a free IUCN Red List API token. Sign up at <a href="https://api.iucnredlist.org/users/sign_up" target="_blank" style="color:var(--teal);">api.iucnredlist.org/users/sign_up</a> and add it as <span class="mono">IUCN_API_TOKEN</span> in the backend's environment variables.</p>`;
-    document.getElementById('iucnUpdated').textContent = 'not connected';
+    body.innerHTML = `<p class="trend-note">Conservation status coming soon.</p>`;
+    document.getElementById('iucnUpdated').textContent = '';
     return;
   }
   if(!species.length){
@@ -1264,7 +1272,8 @@ function trackDetailHtml(t){
     ${trackMilitaryRow(t, row)}
     <div class="track-note">
       Historical data, not a live position. The circle marks where the whale was tagged; the square marks the last position before the tag stopped transmitting.<br><br>
-      <b>Source:</b> ${esc(m.citation || 'Mate et al. 2019, Movebank Data Repository')}${m.doiUrl ? ` <a href="${esc(m.doiUrl)}" target="_blank" rel="noopener">${esc(m.doiUrl)}</a>` : ''}<br><br>
+      <b>Source:</b> ${esc(m.citation || 'Mate et al. 2019, Movebank Data Repository')}${m.doiUrl ? ` <a href="${esc(m.doiUrl)}" target="_blank" rel="noopener">${esc(m.doiUrl)}</a>` : ''}<br>
+      License: CC0 1.0<br><br>
       <span style="color:var(--ink-faint);">${esc(m.processing || '')}</span>
     </div>`;
 }
@@ -1679,11 +1688,26 @@ function updateHeaderSpeciesLine(){
   }
 }
 
+function newestSightingDate(){
+  let newest = null;
+  allOccurrences.forEach(o=>{
+    if(!o.date) return;
+    const d = new Date(o.date);
+    if(isNaN(d)) return;
+    if(!newest || d > newest) newest = d;
+  });
+  return newest;
+}
 function updateLiveBadge(){
   const badge = document.getElementById('liveBadge');
   const text = document.getElementById('liveBadgeText');
   const hasData = allOccurrences.length > 0;
-  text.textContent = hasData ? 'LIVE DATA' : 'WAITING FOR DATA';
+  const newest = hasData ? newestSightingDate() : null;
+  if(newest){
+    text.textContent = 'Updated ' + newest.toLocaleDateString('en-US', {year:'numeric', month:'short', day:'numeric'});
+  } else {
+    text.textContent = hasData ? 'Recent sightings' : 'WAITING FOR DATA';
+  }
   badge.classList.toggle('off', !hasData);
 }
 
